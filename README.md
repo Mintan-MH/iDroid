@@ -10,6 +10,10 @@
 </p>
 
 <p align="center">
+  English · <a href="README.zh-CN.md">简体中文</a>
+</p>
+
+<p align="center">
   <a href="https://idroid.run/">Website</a> ·
   <a href="https://github.com/tiann/iDroid/releases/latest">Download APK</a> ·
   <a href="https://youtube.com/shorts/Af5EwiU-crM">Demo Video</a> ·
