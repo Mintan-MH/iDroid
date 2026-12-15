@@ -41,4 +41,5 @@ Runtime-expose-writable-vertex-fragment-buffer-slot-.patch
 Allow-unordered-in-place-shader-blends-on-RGB10A8_2P.patch
 A-nearest-pixel-sampler-s-run-time-offset-moves-its-.patch
 A-declared-heap-that-no-command-reaches-by-address-i.patch
+A-colour-read-in-place-and-not-returned-is-stored-as.patch
 Refresh-the-runtime-fingerprint-API-and-shader-table.patch

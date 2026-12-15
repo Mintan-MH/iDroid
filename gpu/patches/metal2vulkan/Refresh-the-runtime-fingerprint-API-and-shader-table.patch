@@ -13,10 +13,10 @@ Signed-off-by: weishu <twsxtd@gmail.com>
 ---
  .../metal2vulkan-runtime/src/error/basis.rs   |    2 +-
  .../runtime-sources.sha256                    |    2 +-
- crates/metal2vulkan/tests/api_signatures.tsv  |   34 +-
+ crates/metal2vulkan/tests/api_signatures.tsv  |   35 +-
  crates/metal2vulkan/tests/golden_hashes.tsv   | 2892 ++++++++---------
  docs/REFUSALS.md                              |   50 +-
- 5 files changed, 1506 insertions(+), 1474 deletions(-)
+ 5 files changed, 1507 insertions(+), 1474 deletions(-)
 
 diff --git a/crates/metal2vulkan-runtime/src/error/basis.rs b/crates/metal2vulkan-runtime/src/error/basis.rs
 index 2d6e7cf7d5d4740c961aee7d7886afbe8df71aba..4865716a39ae9bb4897f0e58d5e2a314003fc21f 100644
@@ -40,7 +40,7 @@ index 4a2a15453ba6d595edf75de7a68bb7819e840d5e..5a67e389ee855215cd739f429a4544d9
 -fbe69bffa50660436934b3aff459b61cab1b80abaaadcf580fc5bf71d6f01b56
 +85ede749deac769943673394b4596384c59916c1fcae8ff3bc58378f50cca1c5
 diff --git a/crates/metal2vulkan/tests/api_signatures.tsv b/crates/metal2vulkan/tests/api_signatures.tsv
-index 36a7d48528a5af29bccfb0bcfc90cf9c543f8d8c..0d92116a6da2d342401641a9c0847c7f4dfd6e43 100644
+index 36a7d48528a5af29bccfb0bcfc90cf9c543f8d8c..aca95bb1da3526fcda6bf048a8be0bb188ba6482 100644
 --- a/crates/metal2vulkan/tests/api_signatures.tsv
 +++ b/crates/metal2vulkan/tests/api_signatures.tsv
 @@ -454,6 +454,13 @@ const	metal2vulkan::pipeline::IN_PLACE	pub const IN_PLACE: u32
@@ -119,7 +119,15 @@ index 36a7d48528a5af29bccfb0bcfc90cf9c543f8d8c..0d92116a6da2d342401641a9c0847c7f
  field	metal2vulkan::pipeline::ExtendedUnormColor.pixel_format	pub pixel_format: metal::PixelFormat
  field	metal2vulkan::pipeline::ExtendedUnormColor.plane	pub plane: Option<u32>
  field	metal2vulkan::pipeline::FunctionDescriptor.constants	pub constants: FunctionConstantValues
-@@ -6244,7 +6263,10 @@ method	metal2vulkan-runtime::BlitCommandEncoder::reset_commands_in_buffer	pub fn
+@@ -2796,6 +2815,7 @@ field	metal2vulkan::pipeline::LoweringInputs.folded_groups	pub folded_groups: bo
+ field	metal2vulkan::pipeline::LoweringInputs.indirect_range	pub indirect_range: bool
+ field	metal2vulkan::pipeline::LoweringInputs.input_attachments	pub input_attachments: BTreeMap<u32, SampledType>
+ field	metal2vulkan::pipeline::LoweringInputs.instanced_attributes	pub instanced_attributes: BTreeSet<u32>
++field	metal2vulkan::pipeline::LoweringInputs.kept_colors	pub kept_colors: BTreeSet<u32>
+ field	metal2vulkan::pipeline::LoweringInputs.kept_imageblock_bytes	pub kept_imageblock_bytes: Option<u32>
+ field	metal2vulkan::pipeline::LoweringInputs.max_call_stack_depth	pub max_call_stack_depth: Option<u32>
+ field	metal2vulkan::pipeline::LoweringInputs.multisampled	pub multisampled: bool
+@@ -6244,7 +6264,10 @@ method	metal2vulkan-runtime::BlitCommandEncoder::reset_commands_in_buffer	pub fn
  method	metal2vulkan-runtime::BlitCommandEncoder::synchronize_resource	pub fn synchronize_resource(&mut self, resource: Resource<'_>) -> Result<(), Error>
  method	metal2vulkan-runtime::BlitCommandEncoder::update_fence	pub fn update_fence(&mut self, fence: &Fence) -> Result<(), Error>
  method	metal2vulkan-runtime::BlitCommandEncoder::wait_for_fence	pub fn wait_for_fence(&mut self, fence: &Fence) -> Result<(), Error>
@@ -130,7 +138,7 @@ index 36a7d48528a5af29bccfb0bcfc90cf9c543f8d8c..0d92116a6da2d342401641a9c0847c7f
  method	metal2vulkan-runtime::Block::wait_until_ready	pub fn wait_until_ready(&self) -> Result<(), Error>
  method	metal2vulkan-runtime::BlockId::get	pub fn get(self) -> u64
  method	metal2vulkan-runtime::Buffer::block	pub fn block(&self) -> BlockId
-@@ -6557,6 +6579,8 @@ method	metal2vulkan-runtime::RenderPipelineState::set_tag	pub fn set_tag(&self,
+@@ -6557,6 +6580,8 @@ method	metal2vulkan-runtime::RenderPipelineState::set_tag	pub fn set_tag(&self,
  method	metal2vulkan-runtime::RenderPipelineState::support_indirect_command_buffers	pub fn support_indirect_command_buffers(&self) -> bool
  method	metal2vulkan-runtime::RenderPipelineState::tag	pub fn tag(&self) -> u64
  method	metal2vulkan-runtime::RenderPipelineState::texture_accesses	pub fn texture_accesses(&self, stage: Stage) -> Vec<(u32, BindingAccess)>
@@ -139,7 +147,7 @@ index 36a7d48528a5af29bccfb0bcfc90cf9c543f8d8c..0d92116a6da2d342401641a9c0847c7f
  method	metal2vulkan-runtime::ResourceId::to_bits	pub fn to_bits(self) -> u64
  method	metal2vulkan-runtime::SamplePosition::new	pub fn new(x: f32, y: f32) -> SamplePosition
  method	metal2vulkan-runtime::SamplerDescriptor::new	pub fn new() -> SamplerDescriptor
-@@ -6915,6 +6939,7 @@ method	metal2vulkan::pipeline::ExtendedRangeColor::with_rounding	pub fn with_rou
+@@ -6915,6 +6940,7 @@ method	metal2vulkan::pipeline::ExtendedRangeColor::with_rounding	pub fn with_rou
  method	metal2vulkan::pipeline::ExtendedUnormBlend::of	pub fn of(c: &crate::pipeline::ColorAttachmentDescriptor) -> ExtendedUnormBlend
  method	metal2vulkan::pipeline::ExtendedUnormColor::new	pub fn new(pixel_format: metal::PixelFormat) -> ExtendedUnormColor
  method	metal2vulkan::pipeline::ExtendedUnormColor::with_blend	pub fn with_blend(self, blend: ExtendedUnormBlend) -> ExtendedUnormColor
@@ -147,7 +155,7 @@ index 36a7d48528a5af29bccfb0bcfc90cf9c543f8d8c..0d92116a6da2d342401641a9c0847c7f
  method	metal2vulkan::pipeline::ExtendedUnormColor::with_plane	pub fn with_plane(self, plane: u32) -> ExtendedUnormColor
  method	metal2vulkan::pipeline::FunctionDescriptor::needs_specialization	pub fn needs_specialization(&self, budget: &Budget, entries: &StageEntries) -> Result<bool, Error>
  method	metal2vulkan::pipeline::FunctionDescriptor::new	pub fn new(function: Function) -> FunctionDescriptor
-@@ -9120,6 +9145,7 @@ variant	metal2vulkan-runtime::Refusal::NoTessellationFactorBuffer	NoTessellation
+@@ -9120,6 +9146,7 @@ variant	metal2vulkan-runtime::Refusal::NoTessellationFactorBuffer	NoTessellation
  variant	metal2vulkan-runtime::Refusal::NoVisibilityResultBuffer	NoVisibilityResultBuffer
  variant	metal2vulkan-runtime::Refusal::NotDrawable	NotDrawable
  variant	metal2vulkan-runtime::Refusal::NotExported	NotExported { block: BlockId }
@@ -155,7 +163,7 @@ index 36a7d48528a5af29bccfb0bcfc90cf9c543f8d8c..0d92116a6da2d342401641a9c0847c7f
  variant	metal2vulkan-runtime::Refusal::OtherDevice	OtherDevice
  variant	metal2vulkan-runtime::Refusal::PatchDraw	PatchDraw
  variant	metal2vulkan-runtime::Refusal::PatchDrawWithIndexType	PatchDrawWithIndexType { index_type: TessellationControlPointIndexType }
-@@ -10248,6 +10274,7 @@ variant	metal2vulkan::error::RuntimeInput::DynamicSymbol	DynamicSymbol { symbol:
+@@ -10248,6 +10275,7 @@ variant	metal2vulkan::error::RuntimeInput::DynamicSymbol	DynamicSymbol { symbol:
  variant	metal2vulkan::error::RuntimeInput::LinkedFunction	LinkedFunction { symbol: DiagName }
  variant	metal2vulkan::error::RuntimeInput::Multisampled	Multisampled
  variant	metal2vulkan::error::RuntimeInput::ObjectPayload	ObjectPayload
@@ -163,7 +171,7 @@ index 36a7d48528a5af29bccfb0bcfc90cf9c543f8d8c..0d92116a6da2d342401641a9c0847c7f
  variant	metal2vulkan::error::RuntimeInput::PrimitiveId	PrimitiveId
  variant	metal2vulkan::error::RuntimeInput::PrimitiveVaryings	PrimitiveVaryings
  variant	metal2vulkan::error::RuntimeInput::RenderTargetArrayIndex	RenderTargetArrayIndex
-@@ -10350,6 +10377,7 @@ variant	metal2vulkan::metal::format::FormatEmulation::DepthWidened	DepthWidened
+@@ -10350,6 +10378,7 @@ variant	metal2vulkan::metal::format::FormatEmulation::DepthWidened	DepthWidened
  variant	metal2vulkan::metal::format::FormatEmulation::Direct	Direct
  variant	metal2vulkan::metal::format::FormatEmulation::ExtendedRange	ExtendedRange
  variant	metal2vulkan::metal::format::FormatEmulation::ExtendedRangeUnorm	ExtendedRangeUnorm
@@ -171,7 +179,7 @@ index 36a7d48528a5af29bccfb0bcfc90cf9c543f8d8c..0d92116a6da2d342401641a9c0847c7f
  variant	metal2vulkan::metal::format::FormatEmulation::RotatedView	RotatedView
  variant	metal2vulkan::metal::format::FormatEmulation::StencilInCombined	StencilInCombined
  variant	metal2vulkan::metal::format::FormatEmulation::SwizzledView	SwizzledView
-@@ -10409,6 +10437,7 @@ variant	metal2vulkan::pipeline::ChannelWrite::Device	Device
+@@ -10409,6 +10438,7 @@ variant	metal2vulkan::pipeline::ChannelWrite::Device	Device
  variant	metal2vulkan::pipeline::ChannelWrite::FloatNearestEven	FloatNearestEven { mantissa: u8, signed: bool }
  variant	metal2vulkan::pipeline::ChannelWrite::FloatTowardZero	FloatTowardZero { mantissa: u8, signed: bool }
  variant	metal2vulkan::pipeline::ChannelWrite::HalfUnorm	HalfUnorm { bits: u8 }
@@ -179,7 +187,7 @@ index 36a7d48528a5af29bccfb0bcfc90cf9c543f8d8c..0d92116a6da2d342401641a9c0847c7f
  variant	metal2vulkan::pipeline::ChannelWrite::Snorm	Snorm { bits: u8, blended: bool }
  variant	metal2vulkan::pipeline::ChannelWrite::Srgb	Srgb
  variant	metal2vulkan::pipeline::ChannelWrite::Unorm	Unorm { bits: u8 }
-@@ -10422,6 +10451,7 @@ variant	metal2vulkan::pipeline::FactorLane::Output	Output(u8)
+@@ -10422,6 +10452,7 @@ variant	metal2vulkan::pipeline::FactorLane::Output	Output(u8)
  variant	metal2vulkan::pipeline::FactorLane::Zero	Zero
  variant	metal2vulkan::pipeline::HandleClass::FunctionTable	FunctionTable
  variant	metal2vulkan::pipeline::HandleClass::Image	Image(ImageHandleClass)
