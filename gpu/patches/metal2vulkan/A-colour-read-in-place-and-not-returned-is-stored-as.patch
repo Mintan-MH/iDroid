@@ -1,6 +1,6 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?=E8=8C=97=E8=8F=A1?= <zheyzxm@gmail.com>
-Date: Tue, 15 Dec 2026 22:12:19 +0900
+Date: Wed, 16 Dec 2026 21:20:51 +0900
 Subject: [PATCH] A colour read in place and not returned is stored as it was
  read
 MIME-Version: 1.0
@@ -34,7 +34,7 @@ a read of a target through a texture slot, are not covered. The new device
 test checks the result, and passed on this device without the change too: it
 takes the recorded scene to show the order.
 
-SEMANTICS_VERSION 2477 -> 2478: a fragment function that reads a colour in
+SEMANTICS_VERSION 2478 -> 2479: a fragment function that reads a colour in
 place and returns nothing for it emits other words. ARTIFACT_FORMAT_VERSION
 633 -> 634: a compiled function's stage I/O records the colours it keeps.
 
@@ -58,8 +58,10 @@ Signed-off-by: 茗菡 <zheyzxm@gmail.com>
  .../metal2vulkan/src/pipeline/lower_inputs.rs |  14 ++
  crates/metal2vulkan/src/pipeline/stage_io.rs  |   6 +
  .../metal2vulkan/src/tests/engine_fragment.rs | 119 +++++++++++++
+ crates/metal2vulkan/tests/api_signatures.tsv  |   1 +
+ crates/metal2vulkan/tests/golden_hashes.tsv   |   2 +-
  docs/API.md                                   |   6 +-
- 17 files changed, 456 insertions(+), 33 deletions(-)
+ 19 files changed, 458 insertions(+), 34 deletions(-)
 
 diff --git a/crates/metal2vulkan-runtime/src/tests/fetch.rs b/crates/metal2vulkan-runtime/src/tests/fetch.rs
 index 49988aaeba63a5de43fcffe90e05781414f50603..b07d02a3af7d9d0e76e3e60a4458b55fce95f253 100644
@@ -271,19 +273,19 @@ index 342831c7592b2fccccd41695590bf7ff36074b90..09ff3df3d8fef8a83846ba1bbc6ef71a
          half_blend_colors, half_fast_colors, float_blend_colors, zero_indices,
          word_colors, alpha_in_red_colors, alpha_test, depth_compares,
 diff --git a/crates/metal2vulkan/src/cache/mod.rs b/crates/metal2vulkan/src/cache/mod.rs
-index 68fdad10e3ddd922b8e62fe6010cdb214bedb170..531090dc11160969c575c36b11b4f8dd1133e240 100644
+index 9214f6035f8befc953af92bc88f5bfe8af3da26a..cb635c5f345b292c1224895ddfcfd6f22f4d3823 100644
 --- a/crates/metal2vulkan/src/cache/mod.rs
 +++ b/crates/metal2vulkan/src/cache/mod.rs
 @@ -60,7 +60,7 @@ mod tests;
  /// unchanged version, and its bless records the version. Independent of the crate's version and of
  /// [`ARTIFACT_FORMAT_VERSION`]. The commit that bumps it says what changed; this comment keeps no
  /// history.
--pub const SEMANTICS_VERSION: u32 = 2477;
-+pub const SEMANTICS_VERSION: u32 = 2478;
+-pub const SEMANTICS_VERSION: u32 = 2478;
++pub const SEMANTICS_VERSION: u32 = 2479;
  
  /// The byte-layout version of encoded artifacts (`CompiledFunction::to_bytes` and the
  /// [`PipelineArtifact`] encodings). Every encoded artifact carries it, and a decode under another
-@@ -70,7 +70,7 @@ pub const SEMANTICS_VERSION: u32 = 2477;
+@@ -70,7 +70,7 @@ pub const SEMANTICS_VERSION: u32 = 2478;
  /// re-typed in an encoded type, its `codec` body or its `envelope`. A variant removed while its tag
  /// stays unused needs no bump: an entry holding it fails to decode, which is a miss. The commit that
  /// bumps it says what changed; this comment keeps no history.
@@ -792,6 +794,31 @@ index 2ee0721c1e952017679ee89235cbdf079c3f404e..e4999acf7a95bbd15d1b14c7ea11cd4f
  /// Lavapipe's committed profile with the attachment feedback loop and `VK_EXT_shader_tile_image`'s
  /// colour read: a device the runtime lowers its render contents for under
  /// `VariantKey::tile_image_attachments`.
+diff --git a/crates/metal2vulkan/tests/api_signatures.tsv b/crates/metal2vulkan/tests/api_signatures.tsv
+index 0d92116a6da2d342401641a9c0847c7f4dfd6e43..aca95bb1da3526fcda6bf048a8be0bb188ba6482 100644
+--- a/crates/metal2vulkan/tests/api_signatures.tsv
++++ b/crates/metal2vulkan/tests/api_signatures.tsv
+@@ -2815,6 +2815,7 @@ field	metal2vulkan::pipeline::LoweringInputs.folded_groups	pub folded_groups: bo
+ field	metal2vulkan::pipeline::LoweringInputs.indirect_range	pub indirect_range: bool
+ field	metal2vulkan::pipeline::LoweringInputs.input_attachments	pub input_attachments: BTreeMap<u32, SampledType>
+ field	metal2vulkan::pipeline::LoweringInputs.instanced_attributes	pub instanced_attributes: BTreeSet<u32>
++field	metal2vulkan::pipeline::LoweringInputs.kept_colors	pub kept_colors: BTreeSet<u32>
+ field	metal2vulkan::pipeline::LoweringInputs.kept_imageblock_bytes	pub kept_imageblock_bytes: Option<u32>
+ field	metal2vulkan::pipeline::LoweringInputs.max_call_stack_depth	pub max_call_stack_depth: Option<u32>
+ field	metal2vulkan::pipeline::LoweringInputs.multisampled	pub multisampled: bool
+diff --git a/crates/metal2vulkan/tests/golden_hashes.tsv b/crates/metal2vulkan/tests/golden_hashes.tsv
+index 3b341eed08c8468353f7c37bae0814e26f67ae4a..85e343d897b33f380b0409c9f8cb30cb9fb6ecaf 100644
+--- a/crates/metal2vulkan/tests/golden_hashes.tsv
++++ b/crates/metal2vulkan/tests/golden_hashes.tsv
+@@ -4,7 +4,7 @@
+ # A cell is the first 64 bits of SHA-256 over the final SPIR-V of its subject, or its
+ # refusal class. A cell that changes under an unchanged fixture source and profile
+ # fingerprint needs cache::SEMANTICS_VERSION above the semantics line, its bless's.
+-semantics	2477
++semantics	2479
+ profile	amd-780m-hawkpoint-radv	a53ac27439ff23bc
+ profile	amd-780m-radv	a53ac27439ff23bc
+ profile	amd-rdna2-apu-radv	c03baa0a53f11cd6
 diff --git a/docs/API.md b/docs/API.md
 index 2dc331dd16cfedf3c2ad6bc7e9195bf92e57ac98..6b008bc882967d19f88e8a193b181795a674117c 100644
 --- a/docs/API.md
