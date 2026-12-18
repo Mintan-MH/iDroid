@@ -34,15 +34,16 @@ a read of a target through a texture slot, are not covered. The new device
 test checks the result, and passed on this device without the change too: it
 takes the recorded scene to show the order.
 
-SEMANTICS_VERSION 2478 -> 2479: a fragment function that reads a colour in
+SEMANTICS_VERSION 2485 -> 2486: a fragment function that reads a colour in
 place and returns nothing for it emits other words. ARTIFACT_FORMAT_VERSION
-633 -> 634: a compiled function's stage I/O records the colours it keeps.
+635 -> 636: a compiled function's stage I/O records the colours it keeps.
 
 Upstream-Status: Pending
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 Signed-off-by: 茗菡 <zheyzxm@gmail.com>
+Signed-off-by: weishu <twsxtd@gmail.com>
 ---
- .../metal2vulkan-runtime/src/tests/fetch.rs   | 165 +++++++++++++++++-
+ .../metal2vulkan-runtime/src/tests/fetch.rs   | 162 +++++++++++++++++-
  .../metal2vulkan-runtime/src/tests/labels.rs  |   1 +
  crates/metal2vulkan/src/cache/codec.rs        |   2 +-
  crates/metal2vulkan/src/cache/mod.rs          |   4 +-
@@ -61,27 +62,26 @@ Signed-off-by: 茗菡 <zheyzxm@gmail.com>
  crates/metal2vulkan/tests/api_signatures.tsv  |   1 +
  crates/metal2vulkan/tests/golden_hashes.tsv   |   2 +-
  docs/API.md                                   |   6 +-
- 19 files changed, 458 insertions(+), 34 deletions(-)
+ 19 files changed, 456 insertions(+), 33 deletions(-)
 
 diff --git a/crates/metal2vulkan-runtime/src/tests/fetch.rs b/crates/metal2vulkan-runtime/src/tests/fetch.rs
-index 49988aaeba63a5de43fcffe90e05781414f50603..b07d02a3af7d9d0e76e3e60a4458b55fce95f253 100644
+index f0e7649ec69619dc6d0298732f05017e618cddbc..2b4bf8c2e1437c2eff02def9f1cf9b09e2cece6f 100644
 --- a/crates/metal2vulkan-runtime/src/tests/fetch.rs
 +++ b/crates/metal2vulkan-runtime/src/tests/fetch.rs
-@@ -22,9 +22,11 @@ pub(crate) mod on_device {
+@@ -22,10 +22,11 @@ pub(crate) mod on_device {
          Buffer, BufferLayout, ClearColor, ColorAttachmentDescriptor, CommandQueue, Device,
-         DeviceOptions, DrawKind, Error, ExportHandle, FunctionDescriptor, Gap, IndexClass,
-         Instance, Library, LoadAction, MemoryClass, PixelFormat, PlaneSpec, PrimitiveType, Region,
--        RenderPassDescriptor, RenderPipelineDescriptor, StageSource, SurfaceForm, SurfaceSpec,
--        Texture, TextureDescriptor, TexturePlace, TextureType, TextureUsage, VisibilityResultMode,
-+        RenderPassDescriptor, RenderPipelineDescriptor, StageSource, StorageMode, SurfaceForm,
-+        SurfaceSpec, Texture, TextureDescriptor, TexturePlace, TextureType, TextureUsage,
-+        VisibilityResultMode,
+         DeviceOptions, DrawKind, Error, ExportHandle, FunctionDescriptor, Gap, IndexBuffer,
+         IndexClass, IndexType, Instance, Library, LoadAction, MemoryClass, PixelFormat, PlaneSpec,
+-        PrimitiveType, Region, RenderPassDescriptor, RenderPipelineDescriptor, StageSource,
++        PrimitiveType, Region, RenderPassDescriptor, RenderPipelineDescriptor, StageSource, StorageMode,
+         SurfaceForm, SurfaceSpec, Texture, TextureDescriptor, TexturePlace, TextureType,
+         TextureUsage, VisibilityResultMode,
      };
 +    use metal2vulkan::metal::{BlendFactor, ColorWriteMask};
      use metal2vulkan_devtools::{engine_dir, llvm_assemble_text, AssembleError};
  
      /// The draw counts of the passes, each over a target of its own.
-@@ -540,6 +542,165 @@ define <{ <4 x i32>, <4 x i32> }> @fetch_mixed(<4 x i32> %in_place, <4 x i32> %s
+@@ -879,6 +880,165 @@ define <{ <4 x i32>, <4 x i32> }> @fetch_mixed(<4 x i32> %in_place, <4 x i32> %s
          });
      }
  
@@ -248,10 +248,10 @@ index 49988aaeba63a5de43fcffe90e05781414f50603..b07d02a3af7d9d0e76e3e60a4458b55f
      /// after N draws over a target cleared to `(0, 0, 0, 1)` every texel holds
      /// `c * 3^N + (k + 1)(3^N - 1) / 2` in channel `k`, exact only where each draw read what the
 diff --git a/crates/metal2vulkan-runtime/src/tests/labels.rs b/crates/metal2vulkan-runtime/src/tests/labels.rs
-index 2d077571eb70315fd39c8778044042e0a6f4cdee..c5f51458989d8f0f2271edee163bae8792d492c5 100644
+index 1b14b30c454bac5fa40bea1ccfa3cf8bc503bdb0..76d1bd90395f7b2776458b390824999a3c594481 100644
 --- a/crates/metal2vulkan-runtime/src/tests/labels.rs
 +++ b/crates/metal2vulkan-runtime/src/tests/labels.rs
-@@ -498,6 +498,7 @@ labels! {
+@@ -504,6 +504,7 @@ labels! {
      FetchMixed = "mixed_fetch",
      FetchOver = "fetch_over",
      FetchRenderTarget = "fetch_render_target",
@@ -260,7 +260,7 @@ index 2d077571eb70315fd39c8778044042e0a6f4cdee..c5f51458989d8f0f2271edee163bae87
      FetchSurface = "fetch_surface",
      FilterNest = "filter_nest",
 diff --git a/crates/metal2vulkan/src/cache/codec.rs b/crates/metal2vulkan/src/cache/codec.rs
-index 342831c7592b2fccccd41695590bf7ff36074b90..09ff3df3d8fef8a83846ba1bbc6ef71a57a4c03b 100644
+index fa000c558b315f2997419cdecffab849137eb54e..9b82fbd97f717ddbc41faa8ee14421f83c0239c1 100644
 --- a/crates/metal2vulkan/src/cache/codec.rs
 +++ b/crates/metal2vulkan/src/cache/codec.rs
 @@ -1134,7 +1134,7 @@ codec_struct! {
@@ -273,24 +273,24 @@ index 342831c7592b2fccccd41695590bf7ff36074b90..09ff3df3d8fef8a83846ba1bbc6ef71a
          half_blend_colors, half_fast_colors, float_blend_colors, zero_indices,
          word_colors, alpha_in_red_colors, alpha_test, depth_compares,
 diff --git a/crates/metal2vulkan/src/cache/mod.rs b/crates/metal2vulkan/src/cache/mod.rs
-index 9214f6035f8befc953af92bc88f5bfe8af3da26a..cb635c5f345b292c1224895ddfcfd6f22f4d3823 100644
+index 579875a49f7cbd197274f01b1ad36c1e2285c88f..a5d04d7dc6ccb48cef6530bff919c6db9980a353 100644
 --- a/crates/metal2vulkan/src/cache/mod.rs
 +++ b/crates/metal2vulkan/src/cache/mod.rs
 @@ -60,7 +60,7 @@ mod tests;
  /// unchanged version, and its bless records the version. Independent of the crate's version and of
  /// [`ARTIFACT_FORMAT_VERSION`]. The commit that bumps it says what changed; this comment keeps no
  /// history.
--pub const SEMANTICS_VERSION: u32 = 2478;
-+pub const SEMANTICS_VERSION: u32 = 2479;
+-pub const SEMANTICS_VERSION: u32 = 2485;
++pub const SEMANTICS_VERSION: u32 = 2486;
  
  /// The byte-layout version of encoded artifacts (`CompiledFunction::to_bytes` and the
  /// [`PipelineArtifact`] encodings). Every encoded artifact carries it, and a decode under another
-@@ -70,7 +70,7 @@ pub const SEMANTICS_VERSION: u32 = 2478;
+@@ -70,7 +70,7 @@ pub const SEMANTICS_VERSION: u32 = 2485;
  /// re-typed in an encoded type, its `codec` body or its `envelope`. A variant removed while its tag
  /// stays unused needs no bump: an entry holding it fails to decode, which is a miss. The commit that
  /// bumps it says what changed; this comment keeps no history.
--pub const ARTIFACT_FORMAT_VERSION: u32 = 633;
-+pub const ARTIFACT_FORMAT_VERSION: u32 = 634;
+-pub const ARTIFACT_FORMAT_VERSION: u32 = 635;
++pub const ARTIFACT_FORMAT_VERSION: u32 = 636;
  
  /// The version of what this crate gives a runtime for the runs of a compiled pipeline, beside the
  /// compile: the device a run opens and what it enables, the Vulkan and Metal vocabularies a runtime
@@ -492,10 +492,10 @@ index 9ff1d2cfa67366f32603190908d8cbdb80bab2f0..c492be153033f28c722bf296251a56c0
          });
      }
 diff --git a/crates/metal2vulkan/src/pipeline/color_writes.rs b/crates/metal2vulkan/src/pipeline/color_writes.rs
-index 7df8faaa6a70c6e68c04f4198e0c3025f154d130..4a95c59ce6dbc5a3d2792e85181a82b153137b45 100644
+index 2c649ec373e063ccb0d038e04b07c7d26b4e4a13..7e663ac68503e93f008515a7a6ed5086de20f116 100644
 --- a/crates/metal2vulkan/src/pipeline/color_writes.rs
 +++ b/crates/metal2vulkan/src/pipeline/color_writes.rs
-@@ -618,6 +618,30 @@ pub(crate) fn input_attachments(
+@@ -746,6 +746,30 @@ pub(crate) fn input_attachments(
      out
  }
  
@@ -527,10 +527,10 @@ index 7df8faaa6a70c6e68c04f4198e0c3025f154d130..4a95c59ce6dbc5a3d2792e85181a82b1
  /// dual-source index 0 in a render pipeline whose color attachments are `colors` (covering by
  /// alpha where `alpha_to_coverage`) on `p`: [`word_colors`]'s, for those attachments.
 diff --git a/crates/metal2vulkan/src/pipeline/compile.rs b/crates/metal2vulkan/src/pipeline/compile.rs
-index cb4e90ae5a1a2ceac41bdd3120954d3475fa28c0..07e3d8662f2a1bc01b7fcdce8690e8ad44caf21b 100644
+index 957841d03ca1af654e2880a88e6e6b22f831d367..b3ef6fc7b4bf190dde2842a8a87045b8b5d41ea5 100644
 --- a/crates/metal2vulkan/src/pipeline/compile.rs
 +++ b/crates/metal2vulkan/src/pipeline/compile.rs
-@@ -166,6 +166,10 @@ pub struct FragmentPass<'a> {
+@@ -167,6 +167,10 @@ pub struct FragmentPass<'a> {
      /// a render descriptor, set by the compile layer from the vertex function it compiled; past
      /// the object and mesh functions' windows for a mesh pipeline's.
      pub(crate) push_base: u32,
@@ -541,7 +541,7 @@ index cb4e90ae5a1a2ceac41bdd3120954d3475fa28c0..07e3d8662f2a1bc01b7fcdce8690e8ad
  }
  
  impl<'a> From<&'a RenderPipelineDescriptor> for FragmentPass<'a> {
-@@ -184,6 +188,9 @@ impl<'a> From<&'a RenderPipelineDescriptor> for FragmentPass<'a> {
+@@ -186,6 +190,9 @@ impl<'a> From<&'a RenderPipelineDescriptor> for FragmentPass<'a> {
                  .flatten(),
              depth_compare_clamp_mask: d.private.fragment_depth_compare_clamp_mask,
              push_base: 0,
@@ -551,7 +551,7 @@ index cb4e90ae5a1a2ceac41bdd3120954d3475fa28c0..07e3d8662f2a1bc01b7fcdce8690e8ad
          }
      }
  }
-@@ -201,6 +208,7 @@ impl<'a> From<&'a MeshPipelineDescriptor> for FragmentPass<'a> {
+@@ -204,6 +211,7 @@ impl<'a> From<&'a MeshPipelineDescriptor> for FragmentPass<'a> {
              alpha_test: None,
              depth_compare_clamp_mask: 0,
              push_base: crate::lower::push::MESH_END,
@@ -559,7 +559,7 @@ index cb4e90ae5a1a2ceac41bdd3120954d3475fa28c0..07e3d8662f2a1bc01b7fcdce8690e8ad
          }
      }
  }
-@@ -2502,6 +2510,13 @@ pub(crate) fn fragment_inputs(
+@@ -2510,6 +2518,13 @@ pub(crate) fn fragment_inputs(
              p,
          );
          out.tile_image_attachments = v.tile_image_attachments;
@@ -589,7 +589,7 @@ index e808ea9acd9db8a1119d785be4957137391cc174..32b084aa102ad16a03b34912e60ae804
      if inputs.texture_rows {
          h.bytes(b"texture-rows");
 diff --git a/crates/metal2vulkan/src/pipeline/compile/tests.rs b/crates/metal2vulkan/src/pipeline/compile/tests.rs
-index eeccf4946140571d4fa4a774eb11028376580e66..cc5a0045046efbee123dde1c5af71398b1abf750 100644
+index 89e20f49d2cc66e8640869f1a31fe72377368dce..1b55d4043b10bf8a4ed3f876bfc6a2b7a489554e 100644
 --- a/crates/metal2vulkan/src/pipeline/compile/tests.rs
 +++ b/crates/metal2vulkan/src/pipeline/compile/tests.rs
 @@ -681,6 +681,7 @@ fn the_inputs_encoding_is_the_earlier_derived_debug() {
@@ -601,7 +601,7 @@ index eeccf4946140571d4fa4a774eb11028376580e66..cc5a0045046efbee123dde1c5af71398
                  .replace(", texture_rows: false", ""),
              "{derived}"
 diff --git a/crates/metal2vulkan/src/pipeline/link/graphics.rs b/crates/metal2vulkan/src/pipeline/link/graphics.rs
-index 890f4f97245968637ecfdf68d69dc68ca01a9803..d419214ee503d72fa1e38c59bcb4190aaa964c86 100644
+index 4fc75cbc5343e38bdf135458dd6a73737f6fb09d..9f16f9ee1c8f7b04ddbce9bd120ce0a0497403a6 100644
 --- a/crates/metal2vulkan/src/pipeline/link/graphics.rs
 +++ b/crates/metal2vulkan/src/pipeline/link/graphics.rs
 @@ -372,6 +372,17 @@ pub fn graphics_state(
@@ -623,7 +623,7 @@ index 890f4f97245968637ecfdf68d69dc68ca01a9803..d419214ee503d72fa1e38c59bcb4190a
                      // writes whole and unblended (`color_writes::word_color`): its one component,
                      // where the function writes the attachment and the mask keeps some of the
 diff --git a/crates/metal2vulkan/src/pipeline/lower_inputs.rs b/crates/metal2vulkan/src/pipeline/lower_inputs.rs
-index b1c58cab3345d19ad286581f68f23cd8bfdeec02..6f9844583f0d64d740b2f39fb5ef8e2abacfeb08 100644
+index fc7fd2c044979c049393556f099d33000bc38f4d..c6f57582f7708f0d88b7a17ab4797ad3aba804e4 100644
 --- a/crates/metal2vulkan/src/pipeline/lower_inputs.rs
 +++ b/crates/metal2vulkan/src/pipeline/lower_inputs.rs
 @@ -810,6 +810,20 @@ pub struct LoweringInputs {
@@ -665,7 +665,7 @@ index 527ad9d95404eb3ed9514c9d6a477b4f98f55556..2b2cbf14cc7158defaf0285c02838c48
      /// the fragment function writes through an output variable of either dual-source index, by
      /// color index: each such output stores Metal's channels rotated
 diff --git a/crates/metal2vulkan/src/tests/engine_fragment.rs b/crates/metal2vulkan/src/tests/engine_fragment.rs
-index 2ee0721c1e952017679ee89235cbdf079c3f404e..e4999acf7a95bbd15d1b14c7ea11cd4fb040937e 100644
+index 6a95ca977be21037e28a096c9cc96aa679829e02..4d8991f256fddfb91ee30e39723538b8d2f089fe 100644
 --- a/crates/metal2vulkan/src/tests/engine_fragment.rs
 +++ b/crates/metal2vulkan/src/tests/engine_fragment.rs
 @@ -1596,6 +1596,125 @@ fn own_pixel_reads_take_their_colours_input_where_the_word_says_so() {
@@ -795,10 +795,10 @@ index 2ee0721c1e952017679ee89235cbdf079c3f404e..e4999acf7a95bbd15d1b14c7ea11cd4f
  /// colour read: a device the runtime lowers its render contents for under
  /// `VariantKey::tile_image_attachments`.
 diff --git a/crates/metal2vulkan/tests/api_signatures.tsv b/crates/metal2vulkan/tests/api_signatures.tsv
-index 0d92116a6da2d342401641a9c0847c7f4dfd6e43..aca95bb1da3526fcda6bf048a8be0bb188ba6482 100644
+index 7c207ca8d0b702fb5fb2bc1ec060e026a5213fb4..8dd6f7428c02a921a879e8b5463b91cc02de0f11 100644
 --- a/crates/metal2vulkan/tests/api_signatures.tsv
 +++ b/crates/metal2vulkan/tests/api_signatures.tsv
-@@ -2815,6 +2815,7 @@ field	metal2vulkan::pipeline::LoweringInputs.folded_groups	pub folded_groups: bo
+@@ -2817,6 +2817,7 @@ field	metal2vulkan::pipeline::LoweringInputs.folded_groups	pub folded_groups: bo
  field	metal2vulkan::pipeline::LoweringInputs.indirect_range	pub indirect_range: bool
  field	metal2vulkan::pipeline::LoweringInputs.input_attachments	pub input_attachments: BTreeMap<u32, SampledType>
  field	metal2vulkan::pipeline::LoweringInputs.instanced_attributes	pub instanced_attributes: BTreeSet<u32>
@@ -807,23 +807,23 @@ index 0d92116a6da2d342401641a9c0847c7f4dfd6e43..aca95bb1da3526fcda6bf048a8be0bb1
  field	metal2vulkan::pipeline::LoweringInputs.max_call_stack_depth	pub max_call_stack_depth: Option<u32>
  field	metal2vulkan::pipeline::LoweringInputs.multisampled	pub multisampled: bool
 diff --git a/crates/metal2vulkan/tests/golden_hashes.tsv b/crates/metal2vulkan/tests/golden_hashes.tsv
-index 3b341eed08c8468353f7c37bae0814e26f67ae4a..85e343d897b33f380b0409c9f8cb30cb9fb6ecaf 100644
+index 8644fc89a303fc0bbed0d211170875e59a3a303e..622e6e7593c4e3d101b13adfc99cd197b9d13bd6 100644
 --- a/crates/metal2vulkan/tests/golden_hashes.tsv
 +++ b/crates/metal2vulkan/tests/golden_hashes.tsv
 @@ -4,7 +4,7 @@
  # A cell is the first 64 bits of SHA-256 over the final SPIR-V of its subject, or its
  # refusal class. A cell that changes under an unchanged fixture source and profile
  # fingerprint needs cache::SEMANTICS_VERSION above the semantics line, its bless's.
--semantics	2477
-+semantics	2479
- profile	amd-780m-hawkpoint-radv	a53ac27439ff23bc
- profile	amd-780m-radv	a53ac27439ff23bc
- profile	amd-rdna2-apu-radv	c03baa0a53f11cd6
+-semantics	2485
++semantics	2486
+ profile	amd-780m-hawkpoint-radv	d7a544dfc4bc3e5c
+ profile	amd-780m-radv	d7a544dfc4bc3e5c
+ profile	amd-rdna2-apu-radv	97743e61c7d2d5e5
 diff --git a/docs/API.md b/docs/API.md
-index 2dc331dd16cfedf3c2ad6bc7e9195bf92e57ac98..6b008bc882967d19f88e8a193b181795a674117c 100644
+index 616f445c6e3b68ee7d7a74e1093f73fe56894fe1..5d07652bc3138b1162efbcb3e9e3ca25e59acc78 100644
 --- a/docs/API.md
 +++ b/docs/API.md
-@@ -1491,8 +1491,10 @@ for dependency in &pipeline.dependencies {
+@@ -1494,8 +1494,10 @@ for dependency in &pipeline.dependencies {
    subpass need the consumer's barrier of that self-dependency between them, and the overlapping
    fragments of one draw are ordered only under the consumer's rasterization-order color flags on
    the subpass and the reading pipeline (`PrecisionNote::UnorderedFetchWithinDraw`, recorded either
